@@ -275,8 +275,7 @@ select{font-size:16px;border-radius:12px;padding:8px 10px;border:1px solid var(-
     <div class="map" id="map"></div>
     <div class="keys" id="keys"></div>
     <div class="col">
-      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Behind the scenes</h2>
-        <div class="ctl"><label for="speed" class="foot">Speed</label><select id="speed"><option value="1100">Watchable</option><option value="350">Fast</option><option value="40">Instant</option></select></div></div>
+      <h2 style="margin:0">Behind the scenes</h2>
       <p class="foot" style="margin:6px 0 4px"><span class="who w-a">Dhruva</span> acts alone · <span class="who w-r">You review</span> approve, edit or decline a draft · <span class="who w-o">Only you</span> sign, OTP, KYC or consent</p>
       <ul class="log" id="log"></ul>
     </div>
@@ -285,6 +284,7 @@ select{font-size:16px;border-radius:12px;padding:8px 10px;border:1px solid var(-
 
 <script>
 {
+const STEP_MS = 1100; /* pause between Dhruva's automatic steps, slow enough to read */
 const L = n => (n<0?'−':'') + '₹' + Math.abs(Math.round(n)).toLocaleString('en-IN');
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -823,10 +823,10 @@ function step(bid,k){
       if(x.gain) s.saved+=x.gain;
       
       log(bid,p.sol,x.t,x.rail,c.day); c.i++; step(bid,k);
-    }, +$('speed').value*(0.7+Math.random()*0.6));
+    }, STEP_MS*(0.7+Math.random()*0.6));
   } else if(x.w==='r' && x.auto && s.auto[x.auto]){
     c.st='work'; render();
-    setTimeout(()=>{ if(W[bid]!==s) return; s.acts++; log(bid,p.sol,`Done under your standing permission: ${x.t}`,'Your settings',c.day); c.i++; step(bid,k); }, +$('speed').value);
+    setTimeout(()=>{ if(W[bid]!==s) return; s.acts++; log(bid,p.sol,`Done under your standing permission: ${x.t}`,'Your settings',c.day); c.i++; step(bid,k); }, STEP_MS);
   } else {
     c.st='wait'; render();
     
@@ -1257,7 +1257,7 @@ function consent(){
   log(bid,'U',`Gave consent with OTP to read ${on} data sources. Goals: ${s.goals.map(g=>GOALS.find(x=>x[0]===g)[1]).join(', ')||'none'}`,'Only you',0);
   render();
   const n=B().sources.length;
-  const tick=()=>{ if(W[bid]!==s) return; s.scanned++; if(bid===biz) render(); if(s.scanned<=n) setTimeout(tick,Math.max(250,+$('speed').value*0.5)); else { s.phase='found'; if(bid===biz) render(); } };
+  const tick=()=>{ if(W[bid]!==s) return; s.scanned++; if(bid===biz) render(); if(s.scanned<=n) setTimeout(tick,Math.max(250,STEP_MS*0.5)); else { s.phase='found'; if(bid===biz) render(); } };
   setTimeout(tick,400);
 }
 function go(){
