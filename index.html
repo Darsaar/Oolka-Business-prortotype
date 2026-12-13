@@ -270,7 +270,7 @@ select{font-size:16px;border-radius:12px;padding:8px 10px;border:1px solid var(-
 
   <section aria-label="Behind the scenes">
     <h1>Dhruva gets a business the money it's owed or needs, and keeps its credit healthy.</h1>
-    <p class="sub">Pick a business and onboard it on the phone. Its goals become the owner's triggers; everything else Dhruva finds by itself. Each problem sits in one place, top down: <b class="blue">Solution A, Get money</b> for money the business doesn't have yet, and <b class="green">Solution B, Credit health</b> for credit it already has. Dhruva does every step it can; the owner reviews what goes out in their name, and signs.</p>
+    <p class="sub">Pick a business and onboard it on the phone. Its goals become the owner's triggers; everything else Dhruva finds by itself. Each problem sits in one place, top down: <b class="blue">Solution A, Get credit</b> for money the business doesn't have yet, and <b class="green">Solution B, Credit health</b> for credit it already has. Dhruva does every step it can; the owner reviews what goes out in their name, and signs.</p>
     <div class="bizs" id="bizs"></div>
     <div class="map" id="map"></div>
     <div class="keys" id="keys"></div>
@@ -295,7 +295,7 @@ const tbl = rows => '<table>' + rows.map(([k,v])=>`<tr><th>${k}</th><td>${v}</td
 
 /* ---------- the two solution spaces, top down ---------- */
 const SPACE = {
-  A: {name:'Get money', agent:'cash-gap agent', scope:'Money the business doesn\'t have yet. Dhruva collects what is owed first, then borrows the cheapest way.',
+  A: {name:'Get credit', agent:'cash-gap agent', scope:'Money the business doesn\'t have yet. Dhruva gets the cheapest suitable loan, and recovers what you are owed first so you borrow less.',
     needs:[['run','Run day to day','Stock, wages, a season'],['grow','Win new orders','Bids, dealerships, bulk orders'],['cap','Add capacity','Machines, units, outlets'],['paid','Get paid what you\'re owed','Buyers, marketplaces, government, subsidies']]},
   B: {name:'Credit health', agent:'credit-health agent', scope:'Credit the business already has, from first EMI to NOC, and the record it leaves.',
     needs:[['record','Clean credit record','Errors, unknown enquiries'],['books','Books and provable income','Daily books, GST matching'],['track','Keep every loan on track','EMIs, limits, bank conditions'],['cost','Lower the cost of credit','Costly loans, switching']]}
@@ -341,18 +341,18 @@ const T = {
       a('Found the paying office and the bills pending with it','Department records'),
       r('Send a formal payment request with the bills attached','Approve and send',{draft:{h:'Payment request', edit:`To the Executive Engineer,\n\nFuel supplied for road works between April and July is unpaid: ${L(p.amount)} across 6 bills, copies attached. Please release payment or tell us what is pending.\n\n${p.owner}`}}),
       a('Sent; follow-up set for 15 days','Email and post',1),
-      a('No reply in 15 days. Drafted an MSME ODR claim: buyers must pay registered micro and small suppliers within 45 days','Rules engine',15),
-      r(`File on the MSME ODR portal for ${L(p.amount)}`,'Approve filing',{draft:{h:'ODR claim', b: tbl([['Buyer',p.who],['Amount',L(p.amount)],['Delay',p.days],['Proof','6 bills, delivery receipts, request letter']])}}),
-      a(`Filed. Department released ${L(p.paid)}; the rest is scheduled`,'MSME ODR portal',20,{gain:p.paid, flow:p.paid})
+      a('No reply in 15 days. Drafted an escalation to the Superintending Engineer and a state grievance. Fuel retail is trade, so the MSME 45-day route does not apply','Rules engine',15),
+      r(`Send the escalation and grievance for ${L(p.amount)}`,'Approve and send',{draft:{h:'Grievance', b: tbl([['Office',p.who],['Amount',L(p.amount)],['Delay',p.days],['Proof','6 bills, delivery receipts, request letter']])}}),
+      a(`Filed. Department released ${L(p.paid)}; the rest is scheduled`,'State grievance portal',20,{gain:p.paid, flow:p.paid})
     ] : [
       a(`Matched unpaid invoices to bank receipts: ${p.count} ${p.count===1?'customer':'customers'}, ${L(p.amount)}`,'Bank and invoices'),
-      r('Send payment reminders on WhatsApp','Approve and send',{auto:'remind', note:'Goes in your name, so you see it first. You can edit it.',draft:{h:'Reminder, edit if you like', edit:`Namaste ji, ${p.owner} se. Aapka bill ${p.days} se pending hai. Aaj UPI kar dein toh badi madad hogi: ${p.upi}. Dhanyavaad!`}}),
-      a(`Reminders sent; ${L(p.paid)} paid within 3 days`,'WhatsApp and bank feed',3,{gain:p.paid, flow:p.paid}),
+      r('Send payment reminders by email and WhatsApp','Approve and send',{auto:'remind', mail:`Payment reminder from ${p.owner}`, note:'Goes in your name, so you see it first. You can edit it.',draft:{h:'Reminder, edit if you like', edit:`Namaste ji, ${p.owner} se. Aapka bill ${p.days} se pending hai. Aaj UPI kar dein toh badi madad hogi: ${p.upi}. Dhanyavaad!`}}),
+      a(`Reminders sent by email and WhatsApp; ${L(p.paid)} paid within 3 days`,'Email, WhatsApp and bank feed',3,{gain:p.paid, flow:p.paid}),
       ...(p.odr ? [
         a(`${L(p.amount-p.paid)} still unpaid by a business buyer past 45 days; ODR claim drafted`,'Rules engine',4),
         r(`File on the MSME ODR portal for ${L(p.amount-p.paid)}`,'Approve filing',{draft:{h:'ODR claim', b: tbl([['Buyer',p.buyer],['Amount',L(p.amount-p.paid)],['Rule','Payment due within 45 days to a registered micro or small supplier'],['Proof','Invoices, delivery notes, reminders sent']])}}),
         a('Filed; buyer agreed to pay in 15 days','MSME ODR portal',6)
-      ] : [a(`Second reminder set for the remaining ${L(p.amount-p.paid)}; credit paused for 2 repeat late payers`,'WhatsApp',4)])
+      ] : [a(`Second reminder set for the remaining ${L(p.amount-p.paid)}; ${p.count>1?'credit paused for repeat late payers':'the owner is told before more goods go on credit'}`,'Email and WhatsApp',4)])
     ]}),
 
   payout: p => ({sol:'A', need:'paid', kind:'risk', loss:p.missing, unit:'unpaid',
@@ -479,7 +479,7 @@ const T = {
     steps:[
       a('Compared your rate with partner offers','Partner lenders'),
       a(`Checked the closing charge (${L(p.fee)}) against the saving (${L(p.save)} a year)`,'Rules engine'),
-      a('Credit health (B) asked Get money (A) to arrange the cheaper loan','Hand-off'),
+      a('Credit health (B) asked Get credit (A) to arrange the cheaper loan','Hand-off'),
       r(`Switch to ${p.to}%`,'Approve switch',{draft:{h:'Switch', b:tbl([['Old loan',`${L(p.amount)} at ${p.from}%`],['New loan',`${L(p.amount)} at ${p.to}%`],['Closing charge',L(p.fee)],['Saving',L(p.save)+' a year']])}}),
       o('E-sign the new loan','E-sign'),
       a('Old loan closed and NOC collected; report checked for the closure','Lender and bureau',5,{gain:p.save})
@@ -685,7 +685,7 @@ const BIZ = [
     ['bid', T.bid({portal:'GeM portal', hsn:'9405 (lighting fittings)', found:14, kept:3, item:'LED fittings for a district hospital', value:860000, cost:710000, price:820000, emd:17200, exempt:false, early:6,
       list:[['LED fittings, district hospital',860000,710000],['Street-light spares, municipality',340000,310000],['Tube lights, college',190000,180000]]})],
     ['van', T.asset({asset:'Delivery van', cost:900000, lost:260000, payback:22, loanType:'vehicle loan', rate:9.5, emi:15800, why:'Customers wait 2 to 3 days because you depend on hired tempos; 14 orders were cancelled last quarter.'})],
-    ['owed', T.owed({count:6, amount:110000, days:'45–70 days', paid:70000, odr:true, buyer:'Kumar Builders (sample)', owner:'Sharma Electricals', upi:'sharmaelec@upi'})],
+    ['owed', T.owed({count:6, amount:110000, days:'45–70 days', paid:70000, odr:false, buyer:'Kumar Builders (sample)', owner:'Sharma Electricals', upi:'sharmaelec@upi'})],
     ['payout', T.payout({orders:412, missing:18640, returns:23, weights:9, got:15200})],
     ['err', T.error({report:'credit report', title:'A closed loan still shows as open', trig:'A two-wheeler loan closed in 2022 still shows as active, so lenders see more debt than you have. One lender quoted 16% instead of 13.5%.', cost:6000, found:'Error found: loan ending 4821, closed 14 Mar 2022, shown as active', dispute:'The two-wheeler loan ending 4821 was closed on 14 Mar 2022. The lender\'s NOC is attached. Please update the status to closed.'})],
     ['books', T.books({state:'kept in a register and a spreadsheet', hidden:640000, txns:2140, ca:'Mehta and Co.'})],
@@ -703,7 +703,7 @@ const BIZ = [
     ['udyam', T.udyam({name:'Shree Marble Art', noGst:true, schemes:[['Micro-enterprise credit card','₹5 L for marble blocks and running costs',500000],['CGTMSE guarantee','collateral-free loan for the edge polishing machine, no property or guarantor',350000],['Mutual Credit Guarantee Scheme','60% government guarantee on bigger machinery loans later',0],['45-day payment rule and MSME Samadhaan','legal backing to collect from builders on new bills',0]]})],
     ['gstreg', T.gstreg({sales:3600000, lost:450000, state:'Rajasthan', name:'Shree Marble Art'})],
     ['capex', T.capex({asset:'Edge polishing machine', cost:350000, lost:120000, payback:30})],
-    ['owed', T.owed({count:1, amount:85000, days:'75 days', paid:50000, odr:true, buyer:'Shivam Builders (sample)', owner:'Shree Marble Art', upi:'shreemarble@upi'})],
+    ['owed', T.owed({count:1, amount:85000, days:'75 days', paid:50000, odr:false, buyer:'Shivam Builders (sample)', owner:'Shree Marble Art', upi:'shreemarble@upi'})],
     ['err', T.error({report:'credit report', title:'A cleared overdue still shows', trig:'Your report shows a 2023 overdue on the overdraft that was cleared the same month. With no GST or ITR, lenders lean on this report, and this entry is why your loan was refused.', cost:6000, found:'Error found: overdraft shown 60 days overdue in June 2023; it was regularised that month', dispute:'The overdraft was regularised on 28 June 2023; the bank\'s letter is attached. Please remove the overdue shown for June 2023.'})],
     ['books', T.books({state:'in a paper bill book; the CA sees it once a year', hidden:600000, txns:1480, ca:'Jain Associates'})],
     ['renew', T.renew({facility:'Overdraft', limit:300000, days:40, date:'22 Jan', docs:'12 months of bank statements, stock list, PAN and Aadhaar', up:100000})],
@@ -721,7 +721,7 @@ const BIZ = [
       list:[['Groceries, government hostel, 6 months',420000,370000]]})],
     ['freezer', T.asset({asset:'Deep freezer and billing counter', cost:160000, lost:96000, payback:20, loanType:'equipment loan', rate:13, emi:5400, why:'You turn away frozen and dairy orders, and bill by hand at peak hours.'})],
     ['owed', T.owed({count:23, amount:48000, days:'30–90 days', paid:31000, odr:false, owner:'Gupta General Store', upi:'guptastore@upi'})],
-    ['udyam', T.udyam({name:'Gupta General Store', schemes:[['Micro-enterprise credit card','₹5 L for festival stock',500000],['MSME treatment at your bank','your cash-credit increase is counted as an MSME loan, with a CGTMSE guarantee in place of a guarantor',0],['45-day payment rule','for supplies to businesses and institutions, like the hostel order',0]]})],
+    ['udyam', T.udyam({name:'Gupta General Store', schemes:[['Micro-enterprise credit card','₹5 L for festival stock',500000],['MSME treatment at your bank','your cash-credit increase is counted as an MSME loan, with a CGTMSE guarantee in place of a guarantor',0]]})],
     ['guar', T.guarantor({who:'your brother Ramesh', loan:'two-wheeler loan', overdue:45, amount:6200, cost:4000})],
     ['books', T.books({state:'in a paper khata', hidden:900000, txns:5200, ca:'your CA'})],
     ['stock', T.stock({limit:2000000, penalty:2000})],
@@ -838,7 +838,7 @@ const dots = n => `<div class="dots">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'on'
 function welcomeScr(){
   return `<div class="card fresh">${dots(1)}<p class="lbl">New in your Oolka app</p><h2 style="font-size:26px">Dhruva for your business</h2>
   <p>Your personal Oolka stays as it is. Add your business and Dhruva will:</p>
-  <ul style="padding-left:20px;margin:6px 0 10px"><li><b class="blue">Get money</b> you're owed or need: collect, claim, find bids, borrow cheapest</li><li><b class="green">Keep credit healthy</b>: clean report, books, EMIs, limits, cheaper loans</li></ul>
+  <ul style="padding-left:20px;margin:6px 0 10px"><li><b class="blue">Get credit</b>: the right loan, after recovering what you're owed; also claims and bids</li><li><b class="green">Keep credit healthy</b>: clean report, books, EMIs, limits, cheaper loans</li></ul>
   <p class="lbl">It does the work. You review what goes out in your name, and sign.</p></div>
   <button class="act wide" data-do="next">Add my business</button>`;
 }
@@ -853,7 +853,7 @@ function typeScr(){
 function goalScr(){
   const s=ST();
   return `<div class="card fresh">${dots(3)}<h2>What should Dhruva do for you?</h2><p class="lbl">Pick any. These become your triggers. Dhruva also flags anything else it finds where you are losing money.</p>
-  <div class="goals">${GOALS.map(g=>`<button class="goal" data-goal="${g[0]}" aria-pressed="${s.goals.includes(g[0])}"><b>${g[1]}</b><small>${g[2]} · ${SPACE.A.needs.some(n=>g[3].includes(n[0]))?'Get money':'Credit health'}</small></button>`).join('')}</div></div>
+  <div class="goals">${GOALS.map(g=>`<button class="goal" data-goal="${g[0]}" aria-pressed="${s.goals.includes(g[0])}"><b>${g[1]}</b><small>${g[2]} · ${SPACE.A.needs.some(n=>g[3].includes(n[0]))?'Get credit':'Credit health'}</small></button>`).join('')}</div></div>
   <button class="act wide" data-do="next">Continue</button>`;
 }
 function connectScr(){
@@ -866,7 +866,7 @@ function connectScr(){
 function scanScr(){
   const b=B(), s=ST();
   return `<div class="card fresh">${dots(5)}<h2>Dhruva is reading ${esc(b.name)}</h2><ul class="scanl">${b.sources.map((x,i)=>`<li>${i<s.scanned?'<span class="tick">✓</span>':'<span class="lbl">…</span>'}<span>${x[0]}</span></li>`).join('')}</ul>
-  <p class="lbl" style="margin-top:8px">${s.scanned>=b.sources.length?'Sorting what it found into Get money and Credit health…':'Reading statements, returns and reports'}</p></div>`;
+  <p class="lbl" style="margin-top:8px">${s.scanned>=b.sources.length?'Sorting what it found into Get credit and Credit health…':'Reading statements, returns and reports'}</p></div>`;
 }
 function foundScr(){
   const b=B(), t=sums(biz);
@@ -874,7 +874,7 @@ function foundScr(){
     ${SPACE[sol].needs.map(([n,label])=>{ const ps=PR(biz).filter(x=>x[1].sol===sol&&x[1].need===n); return `<p class="need">${label}</p>${ps.length?ps.map(([k,p])=>`<p class="foot" style="margin:2px 0;color:var(--ink)">${esc(p.title)} <span class="src2">· ${goalOf(biz,p)?'your goal':'Dhruva found'}</span></p>`).join(''):'<p class="foot" style="margin:2px 0">Nothing found</p>'}`; }).join('')}</div>`;
   return `<div class="card fresh"><p class="lbl">Dhruva found</p><div class="big red">${L(t.risk)} at risk</div>${t.earn?`<p class="lbl" style="margin-top:4px">and <b class="green">${L(t.earn)}</b> you can earn</p>`:''}
   <div class="split"><i class="solA" style="width:${t.A/(t.A+t.B||1)*100}%"></i><i class="solB" style="width:${t.B/(t.A+t.B||1)*100}%"></i></div>
-  <div class="legend"><span><i class="sw solA"></i>Get money <b>${L(t.A)}</b></span><span><i class="sw solB"></i>Credit health <b>${L(t.B)}</b></span></div></div>
+  <div class="legend"><span><i class="sw solA"></i>Get credit <b>${L(t.A)}</b></span><span><i class="sw solB"></i>Credit health <b>${L(t.B)}</b></span></div></div>
   ${side('A')}${side('B')}
   <button class="act wide" data-do="go">Let Dhruva start on all of them</button>`;
 }
@@ -980,7 +980,7 @@ function moneyScr(){
   const g=Math.min(...s.wk), mx=Math.max(...s.wk.map(Math.abs),1);
   const nOpen=PR(biz).filter(([k,p])=>p.sol==='A'&&!doneK(biz,k)).length;
   const rej=b.probs.find(([k,p])=>k==='rej'&&p.ondemand);
-  return `<h2 class="ptitle">Get money</h2><div class="hero fresh"><small>Owed to you or needed · ${nOpen} open</small><div class="amt">${L(t.A)}</div><small>${t.earn?`plus ${Lc(t.earn)} you can win`:'Dhruva is collecting it'}</small><span class="tabp">↻ Dhruva scans daily</span></div>
+  return `<h2 class="ptitle">Get credit</h2><div class="hero fresh"><small>Owed to you or needed · ${nOpen} open</small><div class="amt">${L(t.A)}</div><small>${t.earn?`plus ${Lc(t.earn)} you can win`:'Dhruva is collecting it'}</small><span class="tabp">↻ Dhruva scans daily</span></div>
   ${triggers(b,s)}
   <div class="card"><p class="lbl">Cash over the next 8 weeks · lowest <b class="${g<0?'red':'green'}">${g<0?L(g):'covered'}</b></p><div class="bars">${s.wk.map((v,i)=>`<div class="bar"><i class="u" style="height:${v>0?v/mx*100:0}%"></i><i class="d" style="height:${v<0?-v/mx*100:0}%"></i><span>W${i+1}</span></div>`).join('')}</div></div>
   ${areas('A')}`;
@@ -1064,7 +1064,7 @@ function creditScr(){
 function fundScr(){
   const s=ST(), b=B(), c=fundCalc(biz), pct=Math.min(100,c.raise/c.amt*100), fk=s.extra.fund, started=fk&&s.cases.fund;
   const row=(src,v,note)=>v>0?`<div class="stack"><div><b>${src}</b><small>${note}</small></div><b>${Lc(v)}</b></div>`:'';
-  return `<button class="back" data-nav="A">‹ Get money</button><h2 class="ptitle">Plan funding</h2>
+  return `<button class="back" data-nav="A">‹ Get credit</button><h2 class="ptitle">Plan funding</h2>
   <div class="card"><p class="lbl">How much do you need?</p><div class="chipsx">${AMTS.map(([v,l])=>`<button class="chip2 ${s.plan.amount===v?'on':''}" data-amt="${v}">${l}</button>`).join('')}</div>
     <p class="lbl" style="margin-top:8px">For what?</p><div class="chipsx">${PURP.map(([v,l])=>`<button class="chip2 ${s.plan.purpose===v?'on':''}" data-purp="${v}">${l}</button>`).join('')}</div></div>
   <div class="hero fresh" style="text-align:left"><small>Dhruva can raise now</small><div class="amt">${Lc(c.raise)} <span style="font-size:18px;opacity:.8">of ${Lc(c.amt)}</span></div>
@@ -1120,7 +1120,7 @@ function caseScr(){
 function chatScr(){
   const s=ST();
   const w=waiting(biz).find(x=>x.x.w==='r');
-  const offer=w?`<div class="offer fresh"><b>${esc(w.p.title)}</b><div class="kv"><span>Next step</span><span>${esc(w.x.t)}</span></div><div class="kv"><span>At stake</span><span>${chip(w.p)}</span></div><div class="kv"><span>Area</span><span>${w.p.sol==='A'?'Get money':'Credit health'}</span></div><button class="gbtn" data-ok="${w.k}" style="margin-top:6px">${w.x.btn}</button></div>`:'';
+  const offer=w?`<div class="offer fresh"><b>${esc(w.p.title)}</b><div class="kv"><span>Next step</span><span>${esc(w.x.t)}</span></div><div class="kv"><span>At stake</span><span>${chip(w.p)}</span></div><div class="kv"><span>Area</span><span>${w.p.sol==='A'?'Get credit':'Credit health'}</span></div><button class="gbtn" data-ok="${w.k}" style="margin-top:6px">${w.x.btn}</button></div>`:'';
   return `<p class="lbl" style="text-align:center">${sample?'Live AI (Claude via claude.ai): it can approve, decline and start work':local?'Live AI (Claude via your API key): it can approve, decline and start work':'Offline demo: replies are scripted. Open on claude.ai, or run the local server, to go live.'}</p>
   <div class="msgs"><span class="datep">Today</span>${s.chat.map(m=>`<div class="msg ${m.me?'me':'bot'}">${esc(m.t)}${m.me?'':'<div class="mact" aria-hidden="true">⧉ 👍 👎<i>Dhruva</i></div>'}</div>`).join('')}${offer}</div>
   <div class="chips">${['Aaj kya kiya tumne?','Kitna paisa risk pe hai?','Haan, approve karo','Koi tender hai mere liye?','Mere books maintain karo'].map(t=>`<button class="chip2" data-say="${t}">${SPK} ${t}</button>`).join('')}</div>`;
@@ -1129,7 +1129,7 @@ function actScr(){
   const s=ST();
   const tg=(id,h,d)=>`<div class="tog"><div><b>${h}</b><small>${d}</small></div><button class="sw2" role="switch" aria-checked="${s.auto[id]}" data-auto="${id}" aria-label="${h}"></button></div>`;
   return `<div class="card fresh"><h2>What Dhruva may do without asking</h2><p class="lbl">Off by default. Anything not listed here always comes to you first.</p>
-  ${tg('remind','Send payment reminders to customers','Using the message you approved once')}
+  ${tg('remind','Email and WhatsApp payment reminders to customers','Using the message you approved once')}
   ${tg('emi','Top up and pay EMIs on the due date','From your own savings, through BBPS')}
   ${tg('stock','Send monthly stock statements','Built from GST data, to your bank')}</div>
   <div class="card"><h2>Activity</h2><p class="lbl">Everything Dhruva did for ${esc(B().name)}, newest first.</p>${logHTML(s.log)}</div>`;
@@ -1139,7 +1139,7 @@ function logHTML(l){
 }
 
 /* ---------- render ---------- */
-const NAV=[['home','Business','M3 11l9-7 9 7v9H3z'],['A','Get money','M12 3v18M7 8h7a3 3 0 010 6H8'],['chat','Dhruva',''],['B','Credit health','M4 18l5-6 4 3 7-9'],['act','Activity','M5 6h14M5 12h14M5 18h9']];
+const NAV=[['home','Business','M3 11l9-7 9 7v9H3z'],['A','Get credit','M12 3v18M7 8h7a3 3 0 010 6H8'],['chat','Dhruva',''],['B','Credit health','M4 18l5-6 4 3 7-9'],['act','Activity','M5 6h14M5 12h14M5 18h9']];
 const setHTML=(el,h)=>{ if(el._h!==h){ el.innerHTML=h; el._h=h; } };
 function render(){
   const s=ST(), b=B(), live=s.phase==='live';
@@ -1173,7 +1173,7 @@ function render(){
 /* ---------- sheet ---------- */
 function openSheet(k){
   const p=P(biz,k), x=p.steps[ST().cases[k].i];
-  $('sheetBody').innerHTML=`<p class="lbl">${esc(p.title)}</p><h2>${x.draft.h}</h2>${x.draft.edit!==undefined?`<label class="lbl" for="ed">Dhruva wrote this. Edit anything before it goes.</label><textarea id="ed">${esc(x.draft.edit)}</textarea>`:x.draft.b}
+  $('sheetBody').innerHTML=`<p class="lbl">${esc(p.title)}</p><h2>${x.draft.h}</h2>${x.draft.edit!==undefined?`<label class="lbl" for="ed">Dhruva wrote this. Edit anything before it goes.</label><textarea id="ed">${esc(x.draft.edit)}</textarea>`:x.draft.b}${x.mail?`<p class="lbl" style="margin-top:8px">Sends to the email and WhatsApp number on each unpaid invoice (sample data, nothing is really sent).</p><p><a id="mailLink" class="ghost" style="display:inline-block;text-decoration:none" href="mailto:?subject=${encodeURIComponent(x.mail)}&body=${encodeURIComponent(x.draft.edit)}">✉ Open this email in my mail app</a></p>`:''}
     <div class="row" style="margin-top:12px"><button class="no" data-decline="${k}">Decline</button><button class="ghost" data-close="1">Not now</button><button class="act ${x.w==='o'?'only':''}" data-ok="${k}">${x.btn}</button></div>`;
   $('sheet').hidden=false;
 }
@@ -1204,11 +1204,11 @@ if(window.claude?.use) window.claude.use('sample').then(x=>{ sample=x; render();
 function snapshot(){
   const b=B(), s=ST(), t=sums(biz);
   return {business:{name:b.name,type:b.type,form:b.form,goals:s.goals.map(g=>GOALS.find(x=>x[0]===g)[1])}, money_at_risk:t.risk, can_earn:t.earn, recovered_or_saved:s.saved,
-    problems:PR(biz).map(([k,p])=>{ const c=s.cases[k], x=c?p.steps[c.i]:null; return {id:k, solution:p.sol==='A'?'A: Get money':'B: Credit health', area:SPACE[p.sol].needs.find(n=>n[0]===p.need)[1], title:p.title, trigger:p.trig, status:c?c.st:'not started',
+    problems:PR(biz).map(([k,p])=>{ const c=s.cases[k], x=c?p.steps[c.i]:null; return {id:k, solution:p.sol==='A'?'A: Get credit':'B: Credit health', area:SPACE[p.sol].needs.find(n=>n[0]===p.need)[1], title:p.title, trigger:p.trig, status:c?c.st:'not started',
       done:c?p.steps.slice(0,c.i).map(y=>y.t):[], waiting_for_owner:c&&c.st==='wait'?{action:x.t,button:x.btn,only_owner_can_do_it:x.w==='o'}:null, outcome:c&&c.st==='done'?p.outcome:null}; })};
 }
 const SYS=()=>`You are Dhruva, an AI agent in the Business mode of a finance app, talking to the owner of ${B().name} (${B().type}). All data is sample data in a prototype.
-You do the work yourself; never tell the owner to go and do something you can do. Problems sit in two solutions: A, Get money (money the business does not have yet: run day to day, win new orders, add capacity, get paid what it is owed) and B, Credit health (credit it already has: clean record, books and provable income, keep every loan on track, lower cost).
+You do the work yourself; never tell the owner to go and do something you can do. Problems sit in two solutions: A, Get credit (money the business does not have yet: run day to day, win new orders, add capacity, get paid what it is owed) and B, Credit health (credit it already has: clean record, books and provable income, keep every loan on track, lower cost).
 Problems marked ondemand (like 'rej', a rejected loan) start only when the owner asks; use start_problem for them. For funding amounts use plan_funding; for how much to keep or invest use money_plan. Tools: approve_step when the owner clearly says yes in this message (haan, approve, theek hai, kar do); decline_step when they clearly say no; start_problem when they ask for something a not-started problem covers; open_problem to show one on their screen; get_status for the latest state. Never approve a step only the owner can do (signing, OTP, KYC, consent); tell them to tap it. Use only the numbers and problems in the state. Reply in the owner's language and style, Hinglish if they write Hinglish, 1 to 3 short plain sentences, no markdown.`;
 const TOOLS=[
   {name:'get_status',description:'Latest state of the business, its problems and money at risk.',inputSchema:{type:'object',properties:{}},execute:()=>snapshot()},
@@ -1266,15 +1266,15 @@ function offline(text){
   if(/crore|funding|\bcr\b|raise/i.test(text)){ const m=text.match(/(\d+(?:\.\d+)?)\s*(crore|cr|lakh|l)\b/i); if(m) s.plan={...s.plan, amount:Math.round(+m[1]*(/^c/i.test(m[2])?1e7:1e5))}; const c=fundCalc(biz); reply(`${Lc(c.amt)} mein se abhi ${Lc(c.raise)} ho sakta hai: ${c.fromOwed?Lc(c.fromOwed)+' jo paisa aapka baaki hai, ':''}${Lc(c.own)} aapka apna, ${Lc(c.loan)} loan.${c.gap>0?' Baaki '+Lc(c.gap)+' lagbhag 12 mahine mein, jab poori income books mein dikhegi.':''} Plan khol diya hai.`); setTimeout(()=>{ view='fund'; render(); },900); }
   else if(/udyam|msme registration|msme register/i.test(text)){ const x=B().probs.find(([k])=>k==='udyam'); if(x){ startCase(biz,'udyam','chat'); reply(`Udyam registration main karta hoon: form aapke PAN aur bank data se bharta hoon. Aapko bas Aadhaar OTP dena hai. Isse ${x[1].schemes.map(y=>y[0]).join(', ')} khul jaate hain.`); } else reply('Aapka business pehle se Udyam par registered hai, isliye MSME scheme aur protection aapko mil rahe hain.'); }
   else if(/gst|credit atka|itc/i.test(text)){ const x=B().probs.find(([k])=>k==='itc'); if(x){ startCase(biz,'itc','chat'); reply('Aapka GST credit main check karta hoon: jo supplier ne file nahi kiya unhe yaad dilata hoon, goods wale credit ka refund file karta hoon, aur services wala credit tab tak sambhal ke rakhta hoon jab tak uska refund allowed na ho.'); } else reply('Is business mein abhi koi GST credit atka nahi dikha. GST returns har mahine check hote hain; kuch milte hi bataunga.'); }
-  else if(/atka|nikalwa/i.test(text)){ let ps=PR(biz).filter(([k,p])=>p.need==='paid'); if(/subsidy/i.test(text)) ps=ps.filter(([k])=>k==='sub');
+  else if(/atka|nikalwa|remind|yaad dila/i.test(text)){ let ps=PR(biz).filter(([k,p])=>p.need==='paid'); if(/subsidy/i.test(text)) ps=ps.filter(([k])=>k==='sub');
     const open=ps.filter(([k])=>{ const c=s.cases[k]; return !c||(c.st!=='done'&&c.st!=='declined'); });
     open.forEach(([k])=>startCase(biz,k,'chat'));
     const need=open.filter(([k])=>s.cases[k].st==='wait');
-    reply(open.length?`Recovery par kaam kar raha hoon: ${open.map(([k,p])=>p.title).join('; ')}.${need.length?` Aapka review chahiye: ${need.map(([k,p])=>p.steps[s.cases[k].i].btn).join(', ')}.`:''}`:ps.some(([k])=>s.cases[k]?.st==='declined')?'Yeh recovery aapne decline ki thi, isliye maine rok di hai.':ps.length?'Is par mera kaam poora ho chuka hai. Details Get money mein hain.':'Abhi koi atka hua paisa nahi dikha.'); }
+    reply(open.length?`Recovery par kaam kar raha hoon: ${open.map(([k,p])=>p.title).join('; ')}.${need.length?` Aapka review chahiye: ${need.map(([k,p])=>p.steps[s.cases[k].i].btn).join(', ')}.`:''}`:ps.some(([k])=>s.cases[k]?.st==='declined')?'Yeh recovery aapne decline ki thi, isliye maine rok di hai.':ps.length?'Is par mera kaam poora ho chuka hai. Details Get credit mein hain.':'Abhi koi atka hua paisa nahi dikha.'); }
   else if(/reject/i.test(text)){ const x=B().probs.find(([k,p])=>k==='rej'); if(x){ startCase(biz,'rej','chat'); reply('Main bank se likhit mein kaaran maangta hoon, aapke records se check karta hoon, galat entry ho toh dispute karta hoon, aur 30 din mein jawab na aaye toh RBI Ombudsman tak le jaata hoon. Pehla letter review ke liye bhej diya hai.'); } }
   else if(/rakh|account mein|invest|buffer|bachat|spare/i.test(text)){ const h=health(biz); reply(`Har mahine EMI ${L(h.emis)}. Chalane ke liye ${L(h.keep)} rakhiye, aur safety buffer ${L(h.buffer)}. ${h.surplus>=0?`${L(h.surplus)} bach raha hai: ${h.costly?'sabse mehenga loan pehle chukayein.':'sweep-in FD mein daal sakte hain, zaroorat par apne aap wapas aata hai.'}`:`Buffer mein ${L(-h.surplus)} kam hai; main har hafte thoda alag rakhunga.`}`); }
   else if(/haan|approve|kar do|theek|yes/i.test(text)){ if(ok){ reply(`Ho gaya: ${ok.x.btn.toLowerCase()} for "${ok.p.title}". Baaki main kar raha hoon.`); approve(biz,ok.k); } else reply(w.length?'Jo bacha hai woh sirf aap kar sakte hain: '+w.map(x=>x.x.btn).join(', ')+'.':'Abhi kuch approve karne ko nahi hai.'); }
-  else if(/risk|kitna|paisa/i.test(text)) reply(`${L(t.risk)} risk pe hai: Get money mein ${L(t.A)}, Credit health mein ${L(t.B)}.${t.earn?' Aur '+L(t.earn)+' kamaane ka mauka hai.':''}`);
+  else if(/risk|kitna|paisa/i.test(text)) reply(`${L(t.risk)} risk pe hai: Get credit mein ${L(t.A)}, Credit health mein ${L(t.B)}.${t.earn?' Aur '+L(t.earn)+' kamaane ka mauka hai.':''}`);
   else if(/tender|bid|gem|dealer/i.test(text)){ const x=PR(biz).find(y=>y[1].need==='grow'); reply(x?`Haan: "${x[1].title}". ${x[1].trig}`:`${B().type} ke products ke liye abhi koi sarkari bid match nahi hui. Main roz dekhta rahunga.`); }
   else if(/book|khata|hisab|accounts/i.test(text)){ const x=find(/book/i); if(x){ startCase(biz,x[0],'chat'); reply('Books main bana raha hoon: bank, UPI aur GST se roz. Aapke CA ko sirf review karna hoga.'); } else reply('Is business ke books abhi sahi chal rahe hain. Main har mahine GST se match karta rahunga.'); }
   else if(/loan|funding|chahiye|lakh/i.test(text)){ const x=PR(biz).find(y=>y[1].need==='run'||y[1].need==='cap'); if(x){ startCase(biz,x[0],'chat'); reply(`"${x[1].title}" par kaam chal raha hai. Pehle jo paisa aapko milna hai woh nikalunga, phir sabse sasta loan.`); } else reply('Abhi naye loan ki zaroorat nahi dikh rahi. Cash forecast theek hai.'); }
@@ -1282,6 +1282,8 @@ function offline(text){
 }
 
 /* ---------- events ---------- */
+/* keep the email link in step with the owner's edits */
+document.addEventListener('input',e=>{ const a=$('mailLink'); if(a&&e.target.id==='ed') a.href=a.href.split('&body=')[0]+'&body='+encodeURIComponent(e.target.value); });
 document.addEventListener('click',e=>{
   const t=e.target.closest('button'); if(!t) return; const d=t.dataset, s=ST();
   if(d.nav){ view=d.nav; openCase=null; render(); }
